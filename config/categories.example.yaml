@@ -1,0 +1,424 @@
+# Categories and the rules that assign them: a starter set for Swiss accounts.
+#
+# The app reads config/categories.yaml. When that file does not exist yet, it starts as a copy of this one.
+# Edit your copy: git ignores it, since your rules will name your employer, your landlord and your friends.
+# `npm run audit` lists the lines no rule matched, so you can see which rules to add.
+#
+# taxonomy: groups → categories. A group's type decides where it sits in the flow:
+#   income   – money coming in
+#   expense  – money spent
+#   savings  – money put aside or invested (still yours)
+#   internal – moves between your own accounts; left out of the flow
+# The app needs other.uncategorized, and gives lines no rule matched one of people.sent, income.people,
+# internal.closing, cash.withdrawals, bills.bank, income.interest or income.other: keep those.
+#
+# rules: tried top to bottom; the first match wins. Conditions (all must hold):
+#   counterparty / text / details / any   case-insensitive regex
+#   shops: [regex, ...]                   shorthand for counterparty: 'a|b|c'
+#   kind                                  card, twint-purchase, twint-in, twint-out, credit, payment,
+#                                         standing-order, direct-debit, batch, batch-item, card-item, transfer,
+#                                         cash, fee, interest, refund, closing
+#   direction: in | out                   money received or paid
+#   min / max                             absolute amount in CHF
+#   from / to                             date, YYYY-MM-DD
+#   account: main | pillar3a | revolut
+#   tracked: revolut                      that account is loaded and its lines span the line's date
+#   abroad: true                          paid in a foreign currency
+# merchant: renames the counterparty (e.g. every Coop branch → "Coop").
+# offset: with "Net shared costs" on, the line counts against this category instead.
+#
+# Changes made in the app (re-categorizing a merchant or a line) go to data/overrides.json, not here.
+
+taxonomy:
+  income:
+    name: Income
+    type: income
+    categories:
+      salary: Salary
+      bonus: Bonuses & one-off pay
+      side: Side income & honoraria
+      work-refunds: Work & travel reimbursements
+      rent-share: Rent share received
+      shared: Shared costs received
+      people: From friends & family
+      social: Social insurance payouts
+      interest: Interest & cashback
+      other: Other income
+
+  savings:
+    name: Saving & investing
+    type: savings
+    categories:
+      pillar3a: Pillar 3a
+      investments: Investments
+      deposit: Rent deposit
+
+  home:
+    name: Home
+    type: expense
+    categories:
+      rent: Rent
+      ancillary: Ancillary costs & energy
+      cleaning: Cleaning
+      moving: Moving
+      household: Furniture & household
+      repairs: Repairs & maintenance
+
+  groceries:
+    name: Groceries
+    type: expense
+    categories:
+      supermarkets: Supermarkets
+      specialty: Specialty food & drinks
+      convenience: Kiosks & convenience
+
+  eating:
+    name: Eating out
+    type: expense
+    categories:
+      restaurants: Restaurants
+      cafes: Cafés & bakeries
+      bars: Bars & nightlife
+      takeaway: Takeaway & fast food
+      canteen: Canteen
+
+  transport:
+    name: Transport
+    type: expense
+    categories:
+      public: Public transport
+      rides: Taxis, rides & scooters
+      car: Fuel, car & parking
+
+  travel:
+    name: Travel
+    type: expense
+    categories:
+      flights: Flights
+      accommodation: Accommodation
+      car-rental: Rental cars
+      mountains: Ski & mountain
+      extras: Airports & travel extras
+      abroad: Spending abroad (other)
+
+  shopping:
+    name: Shopping
+    type: expense
+    categories:
+      electronics: Electronics & online shops
+      clothing: Clothing & shoes
+      sports: Sports & outdoor gear
+      department: Department stores
+      books: Books, print & stationery
+      invoices: Pay-later invoices
+      shipping: Post, shipping & customs
+
+  health:
+    name: Health & care
+    type: expense
+    categories:
+      insurance: Health insurance
+      medical: Doctors & dentists
+      pharmacy: Pharmacy & drugstore
+      grooming: Hairdresser & grooming
+
+  leisure:
+    name: Leisure & sport
+    type: expense
+    categories:
+      sport: Sport & fitness
+      events: Events, culture & outings
+      hobbies: Hobbies & fun
+
+  bills:
+    name: Bills & fees
+    type: expense
+    categories:
+      phone: Phone & internet
+      media: Radio & TV fee
+      insurance: Household & liability insurance
+      bank: Bank & card fees
+      web: Software & online services
+
+  taxes:
+    name: Taxes & social security
+    type: expense
+    categories:
+      income-tax: Income & wealth tax
+      social: AHV & social contributions
+      fees: Official fees
+
+  education:
+    name: Education
+    type: expense
+    categories:
+      tuition: Tuition & courses
+
+  people:
+    name: People & gifts
+    type: expense
+    categories:
+      sent: Sent to people
+      gifts: Gifts, flowers & donations
+
+  cash:
+    name: Cash
+    type: expense
+    categories:
+      withdrawals: Cash withdrawals
+
+  unitemized:
+    name: Not itemized
+    type: expense
+    note: Paid as a lump sum; the bank export does not say what it was for.
+    categories:
+      credit-card: Credit card bills (Viseca)
+      batch: Grouped payments without details
+      revolut: Revolut top-ups
+
+  other:
+    name: Other
+    type: expense
+    note: Lines no rule recognised. Give them a category in the app.
+    categories:
+      uncategorized: Needs a category
+      unknown: Not recognised
+
+  internal:
+    name: Between own accounts
+    type: internal
+    categories:
+      transfers: Transfers between own accounts
+      pillar3a-interest: Pillar 3a interest
+      closing: Year-end closing
+
+rules:
+  # ── Own accounts ──────────────────────────────────────────────────────────
+  - when: { account: pillar3a, kind: [transfer] }
+    category: internal.transfers
+    merchant: From private account
+  - when: { account: pillar3a, kind: [interest, closing] }
+    category: internal.pillar3a-interest
+    merchant: Pillar 3a interest
+  - when: { kind: transfer, text: 'prévoyance 3a' }
+    category: savings.pillar3a
+    merchant: Pillar 3a account
+  - when: { kind: cash }
+    category: cash.withdrawals
+  # Revolut: top-ups and Revolut moving the account between its entities stay between own accounts;
+  # transfers are to and from people; fees are exchange markups and transfer fees.
+  - when: { account: revolut, kind: transfer }
+    category: internal.transfers
+  - when: { account: revolut, kind: fee }
+    category: bills.bank
+    merchant: Revolut fees
+  - when: { account: revolut, kind: payment }
+    category: people.sent
+  - when: { account: revolut, kind: credit }
+    category: income.people
+
+  # ── Your own payers and payees ────────────────────────────────────────────
+  # The rules that matter most are about you: who pays you, your rent, the people you share costs with.
+  # Some examples to adapt (uncomment, then put the names from your exports):
+  #
+  # - when: { counterparty: 'example employer', direction: in, min: 15000 }
+  #   category: income.bonus
+  #   merchant: Example Employer AG
+  # - when: { counterparty: 'example employer', direction: in }
+  #   category: income.salary
+  #   merchant: Example Employer AG
+  # - when: { kind: standing-order, counterparty: '^standing order$' }
+  #   category: home.rent
+  #   merchant: Rent
+  # A flatmate's share of the rent: income, or with "Net shared costs" on, less rent.
+  # - when: { counterparty: 'anna muster', direction: in }
+  #   category: income.rent-share
+  #   offset: home.rent
+  #   merchant: Anna Muster (rent share)
+
+  # ── Saving & investing ───────────────────────────────────────────────────
+  # Paying into a 3a policy with an insurer, or a 3a foundation. A rule for your broker or fund goes here too.
+  - when: { counterparty: 'lebensversicherung|vorsorgestiftung|viac|finpension|frankly', direction: out }
+    category: savings.pillar3a
+
+  # ── Social insurance, taxes, insurance ────────────────────────────────────
+  - when: { counterparty: 'ausgleichskasse|sozialversicherungsanstalt|^sva ', direction: in }
+    category: income.social
+  - when: { counterparty: 'ausgleichskasse|sozialversicherungsanstalt|^sva ' }
+    category: taxes.social
+  - when: { counterparty: 'steueramt|steuerverwaltung|steuerbezug|imp[oô]ts|contribuzioni' }
+    category: taxes.income-tax
+  - when: { counterparty: 'betreibungsamt|einwohneramt|passb.ro|strassenverkehrsamt' }
+    category: taxes.fees
+  - category: health.insurance
+    shops: ['^css', 'helsana', 'swica', 'sanitas', 'assura', 'concordia', 'visana', '^kpt', 'groupe mutuel', 'atupri', 'sympany', '^egk', '^[oö]kk']
+  - category: bills.insurance
+    shops: ['mobiliar', '^axa', 'allianz', 'helvetia', 'baloise|b.loise', 'generali', 'smile\.direct', 'zurich versicherung']
+
+  # ── Bills ────────────────────────────────────────────────────────────────
+  - category: bills.phone
+    shops: ['swisscom', 'sunrise', 'salt mobile', '^wingo', '^yallo', 'galaxus mobile', 'digital republic', 'init7', 'quickline']
+  - when: { counterparty: 'serafe' }
+    category: bills.media
+    merchant: Serafe
+  - category: bills.web
+    shops: ['^google', '^apple', 'spotify', 'netflix', 'disney', '^github', 'openai|chatgpt', 'anthropic', 'microsoft', 'dropbox', '1password']
+
+  # ── Not itemized ─────────────────────────────────────────────────────────
+  # The card bill, unless a Viseca export itemizes it (see the README).
+  - when: { counterparty: 'viseca' }
+    category: unitemized.credit-card
+    merchant: Viseca credit card
+  - when: { kind: batch }
+    category: unitemized.batch
+    merchant: Grouped e-banking payment
+  # Money moved to your Revolut account. With a Revolut statement loaded that spans the day, it is a
+  # move between own accounts and the statement says what it paid for; without one, it stays a lump sum.
+  - when: { counterparty: '^revolut', tracked: revolut }
+    category: internal.transfers
+    merchant: To Revolut
+  - when: { counterparty: '^revolut' }
+    category: unitemized.revolut
+    merchant: Revolut
+
+  # ── Shopping ─────────────────────────────────────────────────────────────
+  - category: shopping.invoices
+    shops: ['cembrapay', 'byjuno', 'klarna', 'powerpay']
+  - when: { counterparty: 'digitec|galaxus' }
+    category: shopping.electronics
+    merchant: Digitec Galaxus
+  - category: shopping.electronics
+    shops: ['interdiscount', 'media ?markt', '^fust', '^brack', 'microspot', '^amazon|amzn']
+  - category: shopping.department
+    shops: ['^manor', 'globus', 'jelmoli', 'loeb']
+  - category: shopping.sports
+    shops: ['ochsner sport', 'sportxx', 'decathlon', 'transa', 'bächli|baechli']
+  - category: shopping.clothing
+    shops: ['^h ?& ?m$', '^zara', '^c ?& ?a$', 'zalando', '^uniqlo', '^cos$', 'vögele|voegele']
+  - category: shopping.books
+    shops: ['orell f', '^thalia', 'ex libris', 'papeterie']
+  - category: shopping.shipping
+    shops: ['^dhl', '^dpd', '^ups', '^post ', 'post online', '^bazg$']
+  - category: home.household
+    shops: ['^ikea', 'micasa', '^jysk', 'pfister', 'conforama', 'interio', 'do ?it|hornbach|jumbo|bauhaus']
+
+  # ── Transport ────────────────────────────────────────────────────────────
+  - when: { counterparty: '^sbb|chemins de fer f|^cff' }
+    category: transport.public
+    merchant: SBB
+  - category: transport.public
+    shops: ['verkehrsverbund', 'postauto|carpostal', 'verkehrsbetriebe', 'railaway', '^sncf', '^trenitalia', '^db ', 'transport for london']
+  - when: { counterparty: '^uber eats' }
+    category: eating.takeaway
+    merchant: Uber Eats
+  - category: transport.rides
+    shops: ['^uber', '^bolt', '^lime$', '^bird$', 'taxi']
+  - category: transport.car
+    shops: ['^shell', '^bp( |$)', 'migrol', '^avia', 'agip', '^eni ', 'socar', 'tamoil', 'parkingpay', 'parkhaus', 'parking']
+
+  # ── Groceries ────────────────────────────────────────────────────────────
+  - when: { counterparty: '^coop pronto' }
+    category: groceries.convenience
+    merchant: Coop Pronto
+  - when: { counterparty: '^coop vitality' }
+    category: health.pharmacy
+    merchant: Coop Vitality
+  - when: { counterparty: '^coop' }
+    category: groceries.supermarkets
+    merchant: Coop
+  - when: { counterparty: '^migrolino' }
+    category: groceries.convenience
+    merchant: migrolino
+  - when: { counterparty: '^migros (mr|restaurant)' }
+    category: eating.canteen
+    merchant: Migros Restaurant
+  - when: { counterparty: '^migros' }
+    category: groceries.supermarkets
+    merchant: Migros
+  - when: { counterparty: '^denner' }
+    category: groceries.supermarkets
+    merchant: Denner
+  - when: { counterparty: '^lidl' }
+    category: groceries.supermarkets
+    merchant: Lidl
+  - when: { counterparty: '^aldi' }
+    category: groceries.supermarkets
+    merchant: Aldi
+  - when: { counterparty: '^volg' }
+    category: groceries.supermarkets
+    merchant: Volg
+  - category: groceries.supermarkets
+    shops: ['^spar\b', '^landi', 'alnatura', 'manor food']
+  - category: groceries.specialty
+    shops: ['metzgerei', 'fromagerie', 'käserei|kaeserei', 'chocolaterie', 'spr.ngli', 'l.derach', 'weinhandlung|vinothek']
+  - when: { counterparty: '^k ?kiosk' }
+    category: groceries.convenience
+    merchant: k kiosk
+  - when: { counterparty: '^avec' }
+    category: groceries.convenience
+    merchant: avec
+  - category: groceries.convenience
+    shops: ['selecta', 'kiosk', '^relay', 'tankstellenshop']
+
+  # ── Eating out ───────────────────────────────────────────────────────────
+  - when: { counterparty: 'justeat|just eat' }
+    category: eating.takeaway
+    merchant: Just Eat
+  - when: { counterparty: 'mcdonald' }
+    category: eating.takeaway
+    merchant: McDonald's
+  - category: eating.takeaway
+    shops: ['burger king', 'take ?away', 'kebab|kebap|d[oö]ner', 'subway', 'pret a manger', 'five guys', 'autogrill']
+  - category: eating.cafes
+    shops: ['starbucks', 'coffee', 'caf[eé]|caf\.', 'b.ckerei|baeckerei|bakery|boulangerie|panetteria', 'confiserie', 'gelat']
+  - category: eating.bars
+    shops: ['\bbar\b', '\bpub\b', 'brauerei']
+  - category: eating.restaurants
+    shops: ['restaurant', 'ristorante', 'osteria', 'trattoria', 'pizzeria', 'brasserie', 'bistro', 'taverna', 'gasthaus', 'gasthof', 'wirtschaft', 'grill', 'ramen', 'sushi']
+
+  # ── Travel ───────────────────────────────────────────────────────────────
+  - when: { counterparty: 'booking\.com' }
+    category: travel.accommodation
+    merchant: Booking.com
+  - category: travel.accommodation
+    shops: ['airbnb', 'hotel', 'hostel', 'jugendherberge|youth hostel']
+  - category: travel.flights
+    shops: ['swiss international', 'easyjet', 'edelweiss', 'ryanair', 'lufthansa', '^klm', 'air france', 'british airways', 'wizz air']
+  - category: travel.car-rental
+    shops: ['sixt', 'europcar', 'hertz', '^avis', 'enterprise rent']
+  - category: travel.mountains
+    shops: ['bergbahn', 'skipass', 'seilbahn', 'luftseilbahn']
+  - category: travel.extras
+    shops: ['duty free', 'airport']
+
+  # ── Health & care ────────────────────────────────────────────────────────
+  - category: health.medical
+    shops: ['zahnarzt', 'zahn.rzte', 'dentist', 'dr\. med', 'arztpraxis', 'spital', 'hôpital|hopital']
+  - category: health.pharmacy
+    shops: ['apothek', 'pharmacie', 'farmacia', 'amavita', 'sun ?store', 'drogerie', 'dropa']
+  - category: health.grooming
+    shops: ['coiff', '\bhair', 'barber']
+
+  # ── Leisure ──────────────────────────────────────────────────────────────
+  - category: leisure.sport
+    shops: ['fitness', '\bgym\b', 'hallenbad', 'freibad', 'kletterhalle|boulder']
+  - category: leisure.events
+    shops: ['ticketcorner', 'eventfrog', 'starticket', 'cinema|kino|path[eé]', 'museum', '\bzoo\b', 'theater|th[eé][aâ]tre']
+  - category: leisure.hobbies
+    shops: ['^steam', 'playstation', 'nintendo']
+
+  # ── Education, gifts ─────────────────────────────────────────────────────
+  - category: education.tuition
+    shops: ['klubschule', 'sprachschule', 'coursera', 'udemy']
+  - when: { details: 'geschenk|cadeau|regalo' }
+    category: people.gifts
+  - category: people.gifts
+    shops: ['blumen', 'fleurs', 'florist']
+
+  # ── Fallback for unknown shops abroad ────────────────────────────────────
+  - when: { kind: [card, card-item, refund], abroad: true }
+    category: travel.abroad
+  # Revolut statements give amounts in CHF only, so "abroad" cannot tell them apart. If you use the Revolut
+  # card mainly on trips, this files its unknown shops as spending abroad:
+  # - when: { account: revolut, kind: [card, refund] }
+  #   category: travel.abroad
