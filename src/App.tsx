@@ -431,7 +431,7 @@ export function App() {
     return (
       <div className="app">
         <div className="top">
-          <h1>Money</h1>
+          <h1>Easy come, easy go</h1>
         </div>
         <div className="card" style={{ padding: 28 }}>
           <p>
@@ -457,7 +457,7 @@ export function App() {
   return (
     <div className={`app${loading ? ' loading' : ''}`}>
       <header className="top">
-        <h1>Money</h1>
+        <h1>Easy come, easy go</h1>
         <div className="status">
           <span>
             {data.files.length} exports · {dateLabel(first)} – {dateLabel(last)} · {data.transactions.length.toLocaleString('de-CH')} lines

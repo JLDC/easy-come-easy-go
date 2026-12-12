@@ -1,4 +1,4 @@
-# Money
+# easy-come-easy-go
 
 A local dashboard for your own bank exports: where the money comes from, where it goes, and every line behind each number. It reads Raiffeisen account exports, and optionally a Viseca credit-card export and a Revolut statement. Amounts are in CHF.
 
