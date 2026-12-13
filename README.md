@@ -1,28 +1,31 @@
 # Easy come, easy go
 
-See where your money went, down to the transaction. Import Swiss bank CSVs, follow a payment from **Spent** to a merchant, or compare your grocery bill month by month. The dashboard runs on your computer and shows amounts in CHF.
+Import transactions from your bank, see where the money goes, and follow any amount down to the individual payments. Compare spending month by month or track your balances and savings over time. The dashboard runs on your computer and uses CHF.
 
-Start with a **Raiffeisen** account or a **Revolut CHF** statement. A **Viseca** export can break a Raiffeisen card bill into individual purchases.
+## From one prompt to a running dashboard
 
-## Start with a coding agent
-
-Give your agent this prompt in a terminal on the computer where you want to run the dashboard. You can also [set it up yourself](#run-it-yourself).
+Paste this into a coding agent that can run commands **on your computer**. It can host the dashboard locally and help adapt a CSV from any bank.
 
 ```text
-Set up https://github.com/JLDC/easy-come-easy-go on this computer.
-Use the current checkout if we're already in it. Otherwise clone the repo.
-Check for Node.js 22.12 or newer, run npm ci, then start npm run dev.
-Give me the local URL and tell me which CSV to choose for my bank.
-I'll open the dashboard and import the files myself.
+Set up and host Easy come, easy go on this computer. Clone
+https://github.com/JLDC/easy-come-easy-go.git unless we're already
+in the repo. Check for Node.js 22.12 or newer. Run npm ci, then
+npm run dev. Keep it running on 127.0.0.1 only. Verify the home page
+responds and give me the local URL, plus how to stop and restart it.
 
-Keep the server on 127.0.0.1. Don't open the dashboard, query the API,
-read data/ or config/categories.yaml, or run the audit or test suite.
-Don't ask me to share bank files, screenshots or transaction details.
+Walk me through importing transactions. I'll choose the files myself.
+If my bank's CSV doesn't load, ask for just the header and invented rows.
+Use those to write and test a local converter to the README format.
+Show me how to run it on a copy without overwriting my originals.
+
+Don't read personal exports, data/, config/categories.yaml, the API,
+dashboard contents or audit reports. Don't upload or commit any data.
 ```
 
-**Keep your exports out of chat.** The dashboard saves files locally, but a hosted agent can send what it reads to its provider. Git ignores `data/` and `config/categories.yaml`. That doesn't restrict an agent's access. Audit output, screenshots and bookmarked URLs can also contain personal details.
+**Keep your exports out of chat.** A hosted agent can send what it reads to its provider. Git ignores your exports, category changes and personal rules, but that doesn't restrict an agent's access. Screenshots, audit reports and bookmarked URLs can also contain personal details.
 
-## Run it yourself
+<details>
+<summary>Run it yourself without an agent</summary>
 
 With Node.js 22.12 or newer and npm installed, run these commands in a terminal. Skip the first two if you're already in the repo.
 
@@ -35,58 +38,44 @@ npm run dev
 
 Open [127.0.0.1:5180](http://127.0.0.1:5180). Leave the terminal running while you use the app. Press **Ctrl+C** to stop it. Next time, run `npm run dev` in the same folder.
 
+</details>
+
 ## Import your transactions
 
-1. **Get the original CSV** for the period you want. Choose the export below that matches your account.
-2. **Choose CSV files** on the first screen, or drop one or more files anywhere on the page. For later imports use **Add CSV files**. Overlapping exports are fine. The same booking counts once.
-3. **Check the dates and balances** at the top. **Balances reconcile** means each running balance follows from the previous one. If you see a gap, check the dates around it and add any missing exports.
-4. **Select All time** to include the latest partial month. The default **Last 12 months** usually ends with the last complete month in your data.
+1. **Export account transactions as CSV** from your bank for the dates you want. Include booking details and a running balance if offered.
+2. **Choose CSV files** on the first screen, or drop files anywhere on the page. Use **Add CSV files** for later imports. Overlapping dates are fine. The same booking counts once.
+3. **Check the dates and balances** at the top. **Balances reconcile** means each running balance follows from the previous one. If you see a gap, check for missing dates or transactions.
+4. **Select All time** to include the latest partial month. **Last 12 months** usually ends with the last complete month in your data.
 
-| Account | Which file to choose |
-| --- | --- |
-| Raiffeisen | Export account transactions as CSV with booking details if offered. The parser expects English column names and recognises French booking descriptions. |
-| Revolut | For a CHF account, choose **Statement → Excel** in English. Use the resulting `.csv` file. Only completed transactions count. |
-| Viseca | Download the transactions CSV from [one.viseca.ch](https://one.viseca.ch). Also add the Raiffeisen export covering the **payment date** of the card bill. The card file alone can't show a balance. |
+### If your bank uses different columns
 
-The file picker checks the format before saving a copy in `data/raw/` (up to 20 MiB per file). You can also create that folder and copy CSVs directly into it. If the page stops loading after a manual copy, move the new file out and check its format.
+Try the original CSV first. If the dashboard doesn't recognise it, make a copy with these columns or use the prompt above to build a converter.
 
-<details>
-<summary>Format errors, grouped payments and transfers</summary>
+```csv
+date,description,amount,balance
+2024-04-01,Pay,3000.00,3500.00
+2024-04-02,Market,-42.50,3457.50
+```
 
-- **Missing column** usually means the wrong export or language. Raiffeisen uses semicolons and these headings. Leave the original separator, dates and decimal points intact.
+- Use `YYYY-MM-DD` dates and signed CHF amounts. Spending is negative. `balance` is the account balance **after** each transaction.
+- For multiple accounts, add an `account` column and use a consistent name per account across files. An optional `currency` column must contain `CHF`.
+- Use commas or semicolons between fields and a decimal point in amounts. Quote descriptions that contain the separator.
+- If your export lacks balances, use a known opening balance and add the signed amounts in booking order. Check the closing balance against your statement.
 
-  ```csv
-  IBAN;Booked At;Text;Credit/Debit Amount;Balance;Valuta Date
-  ```
+The picker checks the format before saving a copy in `data/raw/` (up to 20 MiB per file). You can also create that folder and copy CSVs directly into it. If a manual copy stops the page loading, move the new file out and check its format.
 
-- **Grouped payments** split when the booking details add up to the total. For overlapping Raiffeisen files the copy with more detail wins.
-- **Viseca** replaces a card debit with purchases and refunds only if they match to the cent. Otherwise the debit stays under **Not itemized**. Include the full statement period as well as the payment.
-- **Revolut** fees appear separately. When a Raiffeisen export is present, earlier Revolut bookings are omitted. Top-ups count as transfers between your accounts when the Revolut statement covers the date.
-- **Pillar 3a** detection uses transfers marked `prévoyance 3a` in the private account. Include that account's export too. Contributions count as savings.
-
-For a different format, give an agent the header and a few **invented** rows with the same structure. Ask it to add a parser and tests using those rows. Renaming a PDF or workbook to `.csv` won't work.
-
-</details>
 
 ## Make the categories yours
 
 Click **lines need a category** to find uncategorized transactions across all dates. In **Lines**, click a category, choose a new one and decide whether it applies to **Only this line** or every transaction from that merchant, including future imports. Click a category marked **set by you** to undo a change.
 
-For recurring payments such as salary or rent, the app creates `config/categories.yaml` from the [starter rules](config/categories.example.yaml) on first load. Ask an agent for a rule using a made-up name.
-
-```text
-Read only config/categories.example.yaml. Draft a rule for outgoing
-payments to "Example Homes" to count as home.rent. Show me where
-to paste it in my private copy and how to check it. Use only the
-example name and leave my files unchanged.
-```
-
-Under `rules:` in **your copy**, find the commented personal examples and add the rule there, replacing the example name locally.
+For recurring payments such as salary or rent, edit `config/categories.yaml`. The app creates it from the [starter rules](config/categories.example.yaml) on first load. Find the commented examples under `rules:` and add a rule like this using the name from your own statement.
 
 ```yaml
   - when: { counterparty: 'Example Homes', direction: out }
     category: home.rent
 ```
+
 
 The first matching rule wins. A merchant change in the app overrides the rules, and a single-line change overrides both. These changes live in `data/overrides.json` and survive new imports.
 

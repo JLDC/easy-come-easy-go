@@ -1,7 +1,7 @@
 import { copyFileSync, readFileSync, readdirSync, existsSync, writeFileSync, renameSync, mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { parse as parseYaml } from 'yaml';
-import { checkBalances, detectAccounts, ledger, monthEnds, normalize, parseRaiffeisenCsv } from '../src/lib/parse.ts';
+import { checkBalances, detectAccounts, ledger, monthEnds, normalize, parseAccountCsv } from '../src/lib/parse.ts';
 import { isRevolutCsv, parseRevolutCsv, revolutAccounts, revolutLedger, type RevolutRow, revolutTxns } from '../src/lib/revolut.ts';
 import type { DataPayload, Overrides, RawRow, RawTaxonomy, Rule } from '../src/lib/types.ts';
 import { type CardRow, isVisecaCsv, itemizeCardBills, parseVisecaCsv } from '../src/lib/viseca.ts';
@@ -77,7 +77,7 @@ export function loadData(): DataPayload {
     } else if (isRevolutCsv(text)) {
       revolut.push({ name, rows: parseRevolutCsv(text, name) });
     } else {
-      const parsed = parseRaiffeisenCsv(text, name);
+      const parsed = parseAccountCsv(text, name);
       rows.push(...parsed);
       info(name, parsed.length, parsed.map((r) => r.booked));
     }

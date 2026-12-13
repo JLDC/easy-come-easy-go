@@ -433,7 +433,7 @@ export function App() {
   const picker = (
     <>
       <button className={empty ? 'btn primary' : 'pill'} disabled={importing} onClick={() => fileInput.current?.click()}
-        title="Choose CSV exports from Raiffeisen, Viseca or Revolut, or drop them on this page">
+        title="Choose transaction exports or drop them on this page">
         {importing ? 'Importing…' : empty ? 'Choose CSV files' : 'Add CSV files'}
       </button>
       <input ref={fileInput} type="file" accept=".csv" multiple hidden onChange={(e) => {
@@ -452,7 +452,7 @@ export function App() {
           <button className="link-btn" onClick={() => setImportErrors([])}>Dismiss</button>
           <b>Could not import {importErrors.length === 1 ? 'this file' : 'these files'}</b>
           {importErrors.map((message, i) => <div key={i}>{message}</div>)}
-          <div>Use an original CSV from Raiffeisen, Revolut or Viseca.</div>
+          <div>Check your CSV against the example in the README and try again.</div>
         </div>
       )}
     </>

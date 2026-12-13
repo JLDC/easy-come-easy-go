@@ -2,8 +2,8 @@ import type { Account, Balances, Kind, RawRow, Txn } from './types.ts';
 
 const HEADER = ['IBAN', 'Booked At', 'Text', 'Credit/Debit Amount', 'Balance', 'Valuta Date'];
 
-/** Split one CSV line on `;`, honouring double quotes. */
-function splitLine(line: string): string[] {
+/** Split one CSV line, honouring double quotes. */
+function splitLine(line: string, separator = ';'): string[] {
   const out: string[] = [];
   let cur = '';
   let quoted = false;
@@ -16,7 +16,7 @@ function splitLine(line: string): string[] {
       } else if (c === '"') quoted = false;
       else cur += c;
     } else if (c === '"') quoted = true;
-    else if (c === ';') {
+    else if (c === separator) {
       out.push(cur);
       cur = '';
     } else cur += c;
@@ -40,6 +40,42 @@ function isDate(s: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(`${s}T00:00:00Z`);
   return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
+/** A common interchange format for accounts whose original export we don't recognise. */
+export function parseAccountCsv(content: string, source: string): RawRow[] {
+  const lines = content.replace(/^\uFEFF/, '').split(/\r?\n/);
+  const first = lines[0];
+  if (splitLine(first).some((h) => h.trim() === 'Booked At')) return parseRaiffeisenCsv(content, source);
+
+  const separator = first.includes(';') ? ';' : ',';
+  const header = splitLine(first, separator).map((h) => h.trim().toLowerCase());
+  const required = ['date', 'description', 'amount', 'balance'];
+  if (!required.every((key) => header.includes(key)) || new Set(header).size !== header.length) {
+    throw new Error(`${source}: use columns date, description, amount and balance. See the CSV example for the expected format.`);
+  }
+  const rows: RawRow[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i].trim()) continue;
+    const fields = splitLine(lines[i], separator);
+    const get = (name: string) => fields[header.indexOf(name)]?.trim() ?? '';
+    const at = `${source}:${i + 1}`;
+    if (fields.length !== header.length) throw new Error(`${at}: check the number of columns and quote descriptions containing separators`);
+    if (header.includes('currency') && get('currency').toUpperCase() !== 'CHF') throw new Error(`${at}: expected CHF`);
+    const booked = get('date');
+    if (!isDate(booked)) throw new Error(`${at}: expected a date like 2024-03-31`);
+    const iban = header.includes('account') ? get('account') : 'Account';
+    const text = get('description');
+    if (!text || !iban) throw new Error(`${at}: missing description or account`);
+    const number = (name: string) => {
+      const value = get(name).replace(/^\+(?=\d)/, '');
+      if (!NUMBER.test(value) || !Number.isFinite(Number(value))) throw new Error(`${at}: expected a number like -23.50 for ${name}`);
+      return Number(value);
+    };
+    rows.push({ iban, booked, valuta: booked, text, amount: number('amount'), balance: number('balance'), details: [], source, line: i + 1 });
+  }
+  if (!rows.length) throw new Error(`${source}: no transactions below the header`);
+  return rows;
 }
 
 export function parseRaiffeisenCsv(content: string, source: string): RawRow[] {

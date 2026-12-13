@@ -7,6 +7,7 @@ import {
   ledger,
   monthEnds,
   normalize,
+  parseAccountCsv,
   parseRaiffeisenCsv,
   payeeFromDetail,
   personName,
@@ -16,6 +17,41 @@ const HEAD = 'IBAN;Booked At;Text;Credit/Debit Amount;Balance;Valuta Date';
 const IBAN = 'CH0000000000000000001';
 const row = (date: string, text: string, amount: number, balance: number, iban = IBAN) =>
   `${iban};${date} 00:00:00.0;${text};${amount};${balance};${date} 00:00:00.0`;
+
+describe('common transaction CSV', () => {
+  const header = 'date,description,amount,balance';
+  it('loads signed CHF bookings and counts overlapping exports once', () => {
+    const csv = [header, '2024-04-01,Pay,+3000,3500', '2024-04-02,"Market, West",-42.50,3457.50'].join('\r\n');
+    const rows = [...parseAccountCsv(csv, 'a.csv'), ...parseAccountCsv(csv, 'b.csv')];
+    expect(normalize(rows)).toHaveLength(2);
+    expect(rows[1]).toMatchObject({ text: 'Market, West', amount: -42.5, balance: 3457.5, iban: 'Account' });
+    expect(checkBalances(ledger(rows))[0].breaks).toBe(0);
+  });
+
+  it('accepts semicolons, quoted fields, case-insensitive headers and distinct accounts', () => {
+    const csv = '\uFEFFAccount;Currency;Balance;Date;Amount;Description\na;CHF;90;2024-04-02;-10;"Cafe ""West"""\nb;CHF;90;2024-04-02;-10;"Cafe ""West"""';
+    const rows = parseAccountCsv(csv, 'a.csv');
+    expect(rows[0].text).toBe('Cafe "West"');
+    expect(ledger(rows).size).toBe(2);
+    expect(normalize(rows)).toHaveLength(2);
+  });
+
+  it('keeps the original detailed statement parser', () => {
+    const csv = [HEAD, row('2026-01-01', 'Payment', -10, 90), ';;Details;;;'].join('\n');
+    expect(parseAccountCsv(csv, 'a.csv')).toEqual(parseRaiffeisenCsv(csv, 'a.csv'));
+  });
+
+  it.each([
+    ['date,description,amount', 'columns'],
+    [header, 'no transactions'],
+    [header + '\n2024-02-30,Market,-10,90', 'date'],
+    [header + '\n2024-02-28,Market,10a,90', 'amount'],
+    [header + '\n2024-02-28,Market,East,-10,90', 'columns'],
+    [header + ',currency\n2024-02-28,Market,-10,90,EUR', 'CHF'],
+  ])('rejects an invalid export (%s)', (csv, reason) => {
+    expect(() => parseAccountCsv(csv, 'a.csv')).toThrow(reason);
+  });
+});
 
 describe('parseRaiffeisenCsv', () => {
   it('folds continuation lines into the previous booking', () => {

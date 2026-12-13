@@ -209,13 +209,12 @@ button {
   cursor: pointer;
   font-weight: 550;
 }
-.first-import ul {
-  color: var(--ink-2);
-  padding-left: 18px;
-  margin-bottom: 0;
-}
-.first-import li + li {
-  margin-top: 8px;
+.first-import pre {
+  overflow: auto;
+  font-size: 13px;
+  padding: 12px;
+  background: var(--surface-2);
+  border-radius: 6px;
 }
 .import-error {
   overflow-wrap: anywhere;

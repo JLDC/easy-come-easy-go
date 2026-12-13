@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { basename, join } from 'node:path';
 import type { Plugin, ViteDevServer } from 'vite';
 import { buildTaxonomy } from '../src/lib/categorize.ts';
-import { parseRaiffeisenCsv } from '../src/lib/parse.ts';
+import { parseAccountCsv } from '../src/lib/parse.ts';
 import { isRevolutCsv, parseRevolutCsv } from '../src/lib/revolut.ts';
 import { isVisecaCsv, parseVisecaCsv } from '../src/lib/viseca.ts';
 import { CONFIG_FILE, loadData, OVERRIDES_FILE, RAW_DIR, readConfig, readOverrides, writeOverrides } from './load.ts';
@@ -94,12 +94,12 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<boolea
       } catch {
         text = new TextDecoder('latin1').decode(buf);
       }
-      // Throws on a file that is neither a Raiffeisen export, a Viseca card export nor a Revolut statement.
+      // Validate before saving so a bad upload can't break future loads.
       const rows = isVisecaCsv(text)
         ? parseVisecaCsv(text, name)
         : isRevolutCsv(text)
           ? parseRevolutCsv(text, name)
-          : parseRaiffeisenCsv(text, name);
+          : parseAccountCsv(text, name);
       if (!existsSync(RAW_DIR)) mkdirSync(RAW_DIR, { recursive: true });
       let target = join(RAW_DIR, name);
       for (let i = 2; existsSync(target); i++) target = join(RAW_DIR, name.replace(/\.csv$/i, ` (${i}).csv`));

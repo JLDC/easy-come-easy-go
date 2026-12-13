@@ -7,11 +7,11 @@ export function FirstImport({ files, children }: { files: DataPayload['files']; 
   return (
     <main className="card first-import">
       <div>
-        <h2>{hasCard ? 'Add the account that paid your Viseca bill' : 'Import your transactions'}</h2>
+        <h2>{hasCard ? 'Add the account that paid your card bill' : 'Import your transactions'}</h2>
         <p>
           {hasCard
-            ? 'Your Viseca export is saved. Add a Raiffeisen CSV covering the card payment to see the purchases behind it.'
-            : 'Start with a Raiffeisen account export or a Revolut CHF statement. You can add several CSV files at once, even if the dates overlap.'}
+            ? 'Your card export is saved. Add an account CSV covering the payment date to match the purchases to your bill.'
+            : 'Choose a CSV from your bank to see where your money goes. You can add several files at once, even if the dates overlap.'}
         </p>
         {files.length > 0 && !hasCard && <p>No completed transactions found. Try exporting a longer period.</p>}
         <div className="import-action">{children} or drop files anywhere on this page</div>
@@ -35,12 +35,10 @@ export function FirstImport({ files, children }: { files: DataPayload['files']; 
         </g>
       </svg>
       <details>
-        <summary>Which exports can I use?</summary>
-        <ul>
-          <li><b>Raiffeisen</b> — Export account transactions as CSV with booking details. Use English column headings.</li>
-          <li><b>Revolut</b> — For your CHF account, choose Statement → Excel in English. Use the resulting .csv file.</li>
-          <li><b>Viseca</b> — Add a transactions CSV from one.viseca.ch alongside the Raiffeisen account that paid the bill.</li>
-        </ul>
+        <summary>CSV example and supported columns</summary>
+        <p>Try the original export first. If the column names differ, format a copy like this.</p>
+        <pre>{'date,description,amount,balance\n2024-04-01,Pay,3000.00,3500.00\n2024-04-02,Market,-42.50,3457.50'}</pre>
+        <p>Use CHF, with a minus sign for spending and the balance after each transaction. Add an <code>account</code> column if you use more than one account. Commas and semicolons both work.</p>
       </details>
     </main>
   );

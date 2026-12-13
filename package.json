@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
-  "description": "Local personal-finance dashboard for Swiss bank exports (Raiffeisen, Viseca, Revolut)",
+  "description": "A local personal finance dashboard for transaction exports in CHF",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
