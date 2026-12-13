@@ -2,6 +2,10 @@
 
 Import transactions from your bank, see where the money goes, and follow any amount down to the individual payments. Compare spending month by month or track your balances and savings over time. The dashboard runs on your computer and uses CHF.
 
+[Try the demo](#try-the-demo) with a fictional Swiss household, or [import your own transactions](#import-your-transactions).
+
+![Example cash flow for a fictional household in 2024, with income split into spending, savings and cash left in the account](docs/household-flow.svg)
+
 ## From one prompt to a running dashboard
 
 Paste this into a coding agent that can run commands **on your computer**. It can host the dashboard locally and help adapt a CSV from any bank.
@@ -64,10 +68,9 @@ date,description,amount,balance
 
 The picker checks the format before saving a copy in `data/raw/` (up to 20 MiB per file). You can also create that folder and copy CSVs directly into it. If a manual copy stops the page loading, move the new file out and check its format.
 
-
 ## Make the categories yours
 
-Click **lines need a category** to find uncategorized transactions across all dates. In **Lines**, click a category, choose a new one and decide whether it applies to **Only this line** or every transaction from that merchant, including future imports. Click a category marked **set by you** to undo a change.
+If you see a count of transactions that need a category, select it to review them across all dates. In **Lines**, click a category, choose a new one and decide whether it applies to **Only this line** or every transaction from that merchant, including future imports. Click a category marked **set by you** to undo a change.
 
 For recurring payments such as salary or rent, edit `config/categories.yaml`. The app creates it from the [starter rules](config/categories.example.yaml) on first load. Find the commented examples under `rules:` and add a rule like this using the name from your own statement.
 
@@ -75,7 +78,6 @@ For recurring payments such as salary or rent, edit `config/categories.yaml`. Th
   - when: { counterparty: 'Example Homes', direction: out }
     category: home.rent
 ```
-
 
 The first matching rule wins. A merchant change in the app overrides the rules, and a single-line change overrides both. These changes live in `data/overrides.json` and survive new imports.
 
@@ -100,6 +102,14 @@ Use **Explore a category** to jump directly to one category and see its transact
 Drag across the timeline for a custom period or select a year. **Per month** and **Per week** show averages for the summary and flow. **Net shared costs** applies reimbursements with an `offset` rule against the corresponding expense, such as a flatmate's share of rent.
 
 **Reset view** returns to **Flow → Spent**, **Last 12 months** and **Total**. It clears the search, expansions and hidden series while keeping your exports and categories. Bookmark the URL to return to a particular selection later.
+
+## Try the demo
+
+The demo contains 810 invented transactions for a fictional Swiss household. Try **Explore a category → Supermarkets**, then **Over time → Month by month**. You can change categories until you reload the page. The demo has no file imports.
+
+To run it offline, use `npm ci` and `npm run build:demo` in the repo, then open `dist-demo/index.html` in a browser. This file works on its own, without a server.
+
+The monthly budgets use the Swiss Federal Statistical Office’s Household Budget Survey for [2023](https://dam-api.bfs.admin.ch/hub/api/dam/assets/36192825/master) and [2024](https://statistik.admin.ch/en/asset/36825325). Regular income represents disposable income after compulsory deductions. Occasional income is separate. Savings include both investments and cash left in the account. All names, dates, opening balances and individual amounts are fictional.
 
 ## Development
 

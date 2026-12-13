@@ -291,6 +291,19 @@ button {
 .pill.attention {
   border-color: color-mix(in srgb, var(--expense) 55%, transparent);
 }
+.demo-label {
+  color: var(--ink);
+  font-weight: 600;
+}
+.demo-link {
+  text-decoration: none;
+  font-weight: 550;
+  display: inline-flex;
+  align-items: center;
+}
+footer.hint, footer.hint a {
+  color: var(--ink-2);
+}
 
 .filters {
   display: flex;
@@ -668,7 +681,6 @@ html {
   font-weight: 600;
   color: var(--ink-2);
   border-bottom: 3px solid transparent;
-  border-radius: 7px 7px 0 0;
 }
 .tabs button:hover {
   color: var(--ink);

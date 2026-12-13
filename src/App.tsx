@@ -112,8 +112,8 @@ function writeHash(v: ViewState) {
   if (hash !== location.hash.slice(1)) history.replaceState(null, '', hash ? `#${hash}` : location.pathname + location.search);
 }
 
-export function App() {
-  const [data, setData] = useState<DataPayload | null>(null);
+export function App({ demo }: { demo?: DataPayload }) {
+  const [data, setData] = useState<DataPayload | null>(demo ?? null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState('');
@@ -123,6 +123,7 @@ export function App() {
   const fileInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
+    if (import.meta.env.MODE === 'demo' || demo) return;
     setLoading(true);
     try {
       const r = await fetch('/api/data');
@@ -135,7 +136,7 @@ export function App() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [demo]);
 
   useEffect(() => {
     load();
@@ -373,6 +374,19 @@ export function App() {
   };
 
   const recategorize = async (scope: 'merchant' | 'transaction', key: string, category: string | null) => {
+    if (demo) {
+      setData((current) => {
+        if (!current) return current;
+        const name = scope === 'merchant' ? 'merchants' : 'transactions';
+        const table = { ...current.overrides[name] };
+        if (category) table[key] = { category };
+        else delete table[key];
+        return { ...current, overrides: { ...current.overrides, [name]: table } };
+      });
+      setToast('Demo category updated. Reload to restore the example.');
+      return;
+    }
+    if (import.meta.env.MODE === 'demo') return;
     const r = await fetch('/api/overrides', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -385,6 +399,7 @@ export function App() {
   };
 
   const importFiles = async (files: FileList) => {
+    if (import.meta.env.MODE === 'demo') return;
     if (importing || !files.length) return;
     setImporting(true);
     setImportErrors([]);
@@ -402,7 +417,7 @@ export function App() {
     const over = (e: DragEvent) => {
       if (e.dataTransfer?.types.includes('Files')) {
         e.preventDefault();
-        setDragging(true);
+        if (!demo) setDragging(true);
       }
     };
     const leave = (e: DragEvent) => {
@@ -411,7 +426,8 @@ export function App() {
     const drop = (e: DragEvent) => {
       e.preventDefault();
       setDragging(false);
-      if (e.dataTransfer?.files.length) importFiles(e.dataTransfer.files);
+      if (demo) setToast('The demo only uses fictional transactions. Run the dashboard locally to import your own.');
+      else if (e.dataTransfer?.files.length) importFiles(e.dataTransfer.files);
     };
     window.addEventListener('dragover', over);
     window.addEventListener('dragleave', leave);
@@ -427,7 +443,9 @@ export function App() {
   if (!data) return <div className="app">Loading…</div>;
 
   const empty = !data.transactions.length;
-  const picker = (
+  const picker = demo ? (
+    <a className="pill demo-link" href="https://github.com/JLDC/easy-come-easy-go#readme" rel="noreferrer" target="_blank">Use your own data</a>
+  ) : (
     <>
       <button className={empty ? 'btn primary' : 'pill'} disabled={importing} onClick={() => fileInput.current?.click()}
         title="Choose transaction exports or drop them on this page">
@@ -495,8 +513,9 @@ export function App() {
       <header className="top">
         <h1>Easy come, easy go</h1>
         <div className="status">
+          {demo && <strong className="demo-label">Demo · Fictional Swiss household</strong>}
           <span>
-            {data.files.length} {data.files.length === 1 ? 'export' : 'exports'} · {dateLabel(first)} – {dateLabel(last)} · {data.transactions.length.toLocaleString('de-CH')} lines
+            {!demo && `${data.files.length} ${data.files.length === 1 ? 'export' : 'exports'} · `}{dateLabel(first)} – {dateLabel(last)} · {data.transactions.length.toLocaleString('de-CH')} lines
           </span>
           <span className={breaks ? 'warn' : 'ok'} title="Each line's balance follows from the previous one, so no booking is missing.">
             {breaks ? `${breaks} balance gaps: an export may be missing` : 'Balances reconcile'}
@@ -653,8 +672,15 @@ export function App() {
       />
 
       <footer className="hint">
-        Categories come from <code>config/categories.yaml</code>; your changes are saved in <code>data/overrides.json</code>. Amounts in CHF; the
-        flow nets refunds against what they refund.
+        {demo ? (
+          <>
+            All payments are fictional. Category edits last until you reload. Monthly budgets follow the Swiss Federal Statistical Office’s Household Budget Survey for{' '}
+            <a href="https://dam-api.bfs.admin.ch/hub/api/dam/assets/36192825/master" rel="noreferrer" target="_blank">2023</a> and{' '}
+            <a href="https://statistik.admin.ch/en/asset/36825325" rel="noreferrer" target="_blank">2024</a>.
+          </>
+        ) : (
+          <>Categories come from <code>config/categories.yaml</code>. Your changes are saved in <code>data/overrides.json</code>. Amounts are in CHF, with refunds deducted from spending.</>
+        )}
       </footer>
     </div>
   );

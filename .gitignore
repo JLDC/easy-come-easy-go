@@ -1,5 +1,6 @@
 node_modules/
 dist/
+dist-demo/
 # Bank exports and anything derived from them stay out of git.
 data/
 # Your own rules name your employer, landlord and friends; categories.example.yaml is the shared start.
