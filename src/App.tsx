@@ -66,7 +66,7 @@ const DEFAULT_VIEW: ViewState = {
   showAll: new Set(),
   selectedId: 'spent',
   tab: 'flow',
-  timeMode: 'cum',
+  timeMode: 'r12',
   hidden: new Set(),
   share: false,
 };

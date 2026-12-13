@@ -7,12 +7,12 @@ import type { Categorized, Taxonomy } from '../lib/types.ts';
 import { StackChart, type Layer, type Tick } from './StackChart.tsx';
 import { dayLabel, signedPct, YearChart } from './YearChart.tsx';
 
-export type TimeMode = 'cum' | 'month' | 'r12' | 'yoy';
+export type TimeMode = 'r12' | 'month' | 'cum' | 'yoy';
 
 export const TIME_MODES: [TimeMode, string, string][] = [
-  ['cum', 'Cumulative', 'Follow the running total from the start of the selected period.'],
-  ['month', 'Month by month', 'Compare individual months across your full history. The selected period is highlighted.'],
   ['r12', 'Rolling 12 months', 'Each point covers the 12 months ending in that month.'],
+  ['month', 'Month by month', 'Compare individual months across your full history. The selected period is highlighted.'],
+  ['cum', 'Cumulative', 'Follow the running total from the start of the selected period.'],
   ['yoy', 'Year against year', 'Compare running totals from 1 January on the same calendar.'],
 ];
 
