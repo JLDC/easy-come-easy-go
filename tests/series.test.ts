@@ -213,18 +213,15 @@ describe.runIf(existsSync(RAW_DIR))('real exports', () => {
 
   it("end each month at the account balances the bank's running balance gives", () => {
     const w = worthOf(txns, data.accounts, data.balances.opening, tax);
-    let checked = 0;
     for (const { month, byAccount } of data.balances.months) {
       const last = w.days.findLastIndex((d) => d.startsWith(month));
-      if (last < 0) continue;
+      expect(last, `missing balance history for ${month}`).toBeGreaterThanOrEqual(0);
       for (const a of data.accounts) {
         // An account with no booking yet that month is still at its opening balance.
         const bank = byAccount[a.iban] ?? data.balances.opening[a.iban];
         expect(w.layers.find((l) => l.id === `account:${a.iban}`)!.values[last], `${a.role} ${month}`).toBeCloseTo(bank, 2);
-        checked++;
       }
     }
-    expect(checked).toBeGreaterThan(20);
   });
 
   it('end every part of Spent at its share of the flow, for every period', () => {
