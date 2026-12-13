@@ -89,11 +89,17 @@ export function dailyOf(ref: NodeRef, txns: Categorized[], taxonomy: Taxonomy, n
   return { days, series, values };
 }
 
-/** Indexes of the first and last days of `days` inside the period, or null when none is. */
+/** Inclusive bounds of a selection on a sorted chart axis. */
+export function indexRange<T extends string | number>(axis: T[], from: T, to: T): [number, number] | null {
+  const first = axis.findIndex((value) => value >= from);
+  if (first < 0 || axis[first] > to) return null;
+  let last = axis.length - 1;
+  while (axis[last] > to) last--;
+  return [first, last];
+}
+
 export function dayRange(days: string[], period: Period): [number, number] | null {
-  const i0 = days.findIndex((d) => d >= period.from);
-  const i1 = days.findLastIndex((d) => d <= period.to);
-  return i0 < 0 || i1 < i0 ? null : [i0, i1];
+  return indexRange(days, period.from, period.to);
 }
 
 /** Running totals of each series from day i0 to day i1, inclusive. */

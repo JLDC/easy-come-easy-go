@@ -2,7 +2,7 @@ import { useMemo, type ReactNode } from 'react';
 import { coveredMonths, dataRange, WEEKS_PER_MONTH, wholeMonths, type Period, type Rate } from '../lib/aggregate.ts';
 import { chf, dateLabel, monthLabel, monthShort, pct } from '../lib/format.ts';
 import type { NodeRef } from '../lib/nodes.ts';
-import { cumulative, dailyOf, dayRange, monthlyOf, REST, sharesOf, trailing12, yearByYear, type SeriesInfo } from '../lib/series.ts';
+import { cumulative, dailyOf, dayRange, indexRange, monthlyOf, REST, sharesOf, trailing12, yearByYear, type SeriesInfo } from '../lib/series.ts';
 import type { Categorized, Taxonomy } from '../lib/types.ts';
 import { StackChart, type Layer, type Tick } from './StackChart.tsx';
 import { dayLabel, signedPct, YearChart } from './YearChart.tsx';
@@ -222,9 +222,7 @@ export function OverTime({ root, txns, taxonomy, netShared, period, rate, mode, 
     else {
       const from = period.from.slice(0, 7);
       const to = period.to.slice(0, 7);
-      const a = data.months.findIndex((m) => m >= from);
-      const b = data.months.findLastIndex((m) => m <= to);
-      const shade: [number, number] | null = a >= 0 && b >= a ? [a, b] : null;
+      const shade = indexRange(data.months, from, to);
       const sumAt = (i: number) => visible.reduce((s, { k }) => s + data.values[k][i], 0) * scale;
       const part = (m: string) => m < whole.first || m > whole.last;
       if (r12) {

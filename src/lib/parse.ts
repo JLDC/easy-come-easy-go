@@ -446,7 +446,7 @@ export function ledger(rows: RawRow[]): Map<string, RawRow[]> {
     }
     const ordered: RawRow[] = [];
     days.forEach((rows, i) => {
-      const prev = ordered.at(-1)?.balance;
+      const prev = ordered[ordered.length - 1]?.balance;
       // Go on from the day before when the day chains from it; otherwise start where the later days agree.
       const pick = (prev !== undefined && opens[i].find((o) => near(o.start, prev))) || viable[i][0];
       ordered.push(...(pick ? pick.path : greedy(rows, prev ?? rows[0].balance - rows[0].amount)));

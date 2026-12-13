@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
-import { describe, expect, it } from 'vitest';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
+import { App } from '../src/App.tsx';
 import { household } from '../src/demo/household.ts';
 import { buildFlow, periodsFor } from '../src/lib/aggregate.ts';
 import { buildTaxonomy, categorize } from '../src/lib/categorize.ts';
@@ -10,6 +13,20 @@ describe('fictional household', () => {
   const data = household(taxonomy);
   const tax = buildTaxonomy(taxonomy);
   const txns = categorize(data.transactions, data.accounts, data.config.rules, tax, data.overrides);
+
+  it('opens the dashboard when browser storage is blocked', () => {
+    vi.stubGlobal('location', { hash: '#v=time' });
+    vi.stubGlobal('localStorage', {
+      getItem() { throw new DOMException('Storage blocked', 'SecurityError'); },
+    });
+    try {
+      const html = renderToStaticMarkup(createElement(App, { demo: data }));
+      expect(html).toContain('Theme: system');
+      expect(html).toContain('Rolling 12 months');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('reconciles every booking and reproduces the same example without local files', () => {
     expect(data).toEqual(household(taxonomy));

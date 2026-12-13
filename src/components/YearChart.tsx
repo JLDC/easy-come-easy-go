@@ -59,7 +59,7 @@ export function YearChart({ lines, height, label }: { lines: YearLine[]; height:
   // End labels, nudged apart so that close years stay readable.
   const ends = geo
     ? shown
-        .map((l, k) => ({ k, y: geo.y(l.values.at(-1) ?? 0), x: geo.x(l.values.length - 1) }))
+        .map((l, k) => ({ k, y: geo.y(l.values[l.values.length - 1] ?? 0), x: geo.x(l.values.length - 1) }))
         .sort((a, b) => a.y - b.y)
     : [];
   for (let j = 1; j < ends.length; j++) if (ends[j].y - ends[j - 1].y < 13) ends[j].y = ends[j - 1].y + 13;

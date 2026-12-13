@@ -18,6 +18,16 @@ import { seriesRoot } from './lib/series.ts';
 
 type Theme = 'system' | 'light' | 'dark';
 
+function savedTheme(): Theme {
+  try {
+    const value = localStorage.getItem('theme');
+    if (value === 'dark' || value === 'light') return value;
+  } catch {
+    // Embedded browsers can deny access to storage altogether.
+  }
+  return 'system';
+}
+
 /** What the main card shows: the flow diagram, the selected block over time, or the equity curve. */
 type Tab = 'flow' | 'time' | 'worth';
 
@@ -109,7 +119,13 @@ function writeHash(v: ViewState) {
   for (const id of v.hidden) q.append('hide', id);
   if (v.share) q.set('pct', '1');
   const hash = q.toString();
-  if (hash !== location.hash.slice(1)) history.replaceState(null, '', hash ? `#${hash}` : location.pathname + location.search);
+  if (hash === location.hash.slice(1)) return;
+  try {
+    history.replaceState(null, '', hash ? `#${hash}` : location.pathname + location.search);
+  } catch (error) {
+    // A sandboxed viewer can forbid updating the URL. Keep the chart usable in memory.
+    if (!(error instanceof DOMException && error.name === 'SecurityError')) throw error;
+  }
 }
 
 export function App({ demo }: { demo?: DataPayload }) {
@@ -154,12 +170,21 @@ export function App({ demo }: { demo?: DataPayload }) {
   }, [toast]);
 
   // ── Theme ──
-  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('theme') as Theme) || 'system');
+  const [theme, setTheme] = useState<Theme>(savedTheme);
   useEffect(() => {
     if (theme === 'system') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = theme;
-    localStorage.setItem('theme', theme);
   }, [theme]);
+
+  function cycleTheme() {
+    const next = theme === 'system' ? 'dark' : theme === 'dark' ? 'light' : 'system';
+    setTheme(next);
+    try {
+      localStorage.setItem('theme', next);
+    } catch {
+      // The theme still works for this visit if storage is blocked or full.
+    }
+  }
 
   // ── Derived data ──
   const taxonomy = useMemo(() => (data ? buildTaxonomy(data.config.taxonomy) : null), [data]);
@@ -488,10 +513,10 @@ export function App({ demo }: { demo?: DataPayload }) {
   if (!taxonomy || !view || !flow || !ref || !period) return <div className="app">Loading…</div>;
 
   const first = data.files.map((f) => f.from).filter(Boolean).sort()[0];
-  const last = data.files.map((f) => f.to).sort().at(-1)!;
+  const last = data.files.map((f) => f.to).sort().pop()!;
   const breaks = data.checks.reduce((s, c) => s + c.breaks, 0);
   const chain = chainOf(ref.id, taxonomy);
-  const parent = chain.at(-2);
+  const parent = chain[chain.length - 2];
   const explore = (id: string) => {
     const path = revealPath(id, taxonomy);
     setExpanded(new Set(path.expand));
@@ -536,7 +561,7 @@ export function App({ demo }: { demo?: DataPayload }) {
         {picker}
         <button
           className="pill"
-          onClick={() => setTheme(theme === 'system' ? 'dark' : theme === 'dark' ? 'light' : 'system')}
+          onClick={cycleTheme}
           title="Colour theme"
         >
           {theme === 'system' ? 'Theme: system' : theme === 'dark' ? 'Theme: dark' : 'Theme: light'}

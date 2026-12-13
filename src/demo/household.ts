@@ -77,7 +77,7 @@ export function household(taxonomy: RawTaxonomy): DataPayload {
   return {
     accounts: detectAccounts(rows),
     transactions: normalize(rows),
-    files: [{ name: 'fictional.csv', rows: rows.length, from: rows[0].booked, to: rows.at(-1)!.booked }],
+    files: [{ name: 'fictional.csv', rows: rows.length, from: rows[0].booked, to: rows[rows.length - 1].booked }],
     checks: checkBalances(book),
     balances: monthEnds(book),
     config: { taxonomy, rules: [...merchants].map(([name, category]) => ({ when: { counterparty: `^${name}$` }, category })) },

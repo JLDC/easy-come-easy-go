@@ -3,10 +3,25 @@ import { describe, expect, it } from 'vitest';
 import { buildFlow, periodsFor, wholeMonths, type View } from '../src/lib/aggregate.ts';
 import { buildTaxonomy, categorize } from '../src/lib/categorize.ts';
 import { breakdownOf, refFromId } from '../src/lib/nodes.ts';
-import { cumulative, dailyOf, dayOfYear, dayRange, monthlyOf, REST, seriesRoot, sharesOf, SLOTS, trailing12, yearByYear } from '../src/lib/series.ts';
+import { cumulative, dailyOf, dayOfYear, dayRange, indexRange, monthlyOf, REST, seriesRoot, sharesOf, SLOTS, trailing12, yearByYear } from '../src/lib/series.ts';
 import { drawdown, worthOf } from '../src/lib/worth.ts';
 import type { Account, Kind, RawTaxonomy, Rule, Txn } from '../src/lib/types.ts';
 import { loadData, RAW_DIR } from '../server/load.ts';
+
+describe('chart selection', () => {
+  it('includes both endpoints and clips the selection to the available months', () => {
+    const months = ['2024-01', '2024-02', '2024-03'];
+    expect(indexRange(months, '2024-02', '2024-02')).toEqual([1, 1]);
+    expect(indexRange(months, '2023-12', '2024-02')).toEqual([0, 1]);
+    expect(indexRange(months, '2024-02', '2024-04')).toEqual([1, 2]);
+  });
+
+  it('leaves the chart unshaded when the selection contains no plotted points', () => {
+    expect(indexRange([], 1, 2)).toBeNull();
+    expect(indexRange([30, 59], 31, 58)).toBeNull();
+    expect(indexRange([30, 59], 60, 70)).toBeNull();
+  });
+});
 
 const raw: RawTaxonomy = {
   income: { name: 'Income', type: 'income', categories: { salary: 'Salary' } },

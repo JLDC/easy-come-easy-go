@@ -1,7 +1,7 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { coveredMonths, type Period } from '../lib/aggregate.ts';
 import { chf, dateLabel, monthEnd, pct } from '../lib/format.ts';
-import { dayRange } from '../lib/series.ts';
+import { dayRange, indexRange } from '../lib/series.ts';
 import type { Account, Categorized, Taxonomy } from '../lib/types.ts';
 import { drawdown, worthOf } from '../lib/worth.ts';
 import { monthTicks } from './OverTime.tsx';
@@ -49,9 +49,7 @@ export function Worth({ txns, accounts, opening, taxonomy, period, hidden, onTog
 
   // The period as points drawn, and the facts about it from the daily figures.
   const range = dayRange(days, period);
-  const a = range ? at.findIndex((i) => i >= range[0]) : -1;
-  const b = range ? at.findLastIndex((i) => i <= range[1]) : -1;
-  const shade: [number, number] | null = a >= 0 && b >= a ? [a, b] : null;
+  const shade = range && indexRange(at, range[0], range[1]);
   const facts: [string, ReactNode][] = [];
   if (range) {
     const [i0, i1] = range;
