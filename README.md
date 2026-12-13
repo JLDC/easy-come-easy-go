@@ -2,9 +2,9 @@
 
 Import transactions from your bank, see where the money goes, and follow any amount down to the individual payments. Compare spending month by month or track your balances and savings over time. The dashboard runs on your computer and uses CHF.
 
-[Try the demo](#try-the-demo) with a fictional Swiss household, or [import your own transactions](#import-your-transactions).
+[Try the live demo](https://jldc.github.io/easy-come-easy-go/) with a fictional Swiss household, or [import your own transactions](#import-your-transactions).
 
-![Example cash flow for a fictional household in 2024, with income split into spending, savings and cash left in the account](docs/household-flow.svg)
+[![Open the live demo showing a fictional household’s 2024 income, spending, savings and cash left in the account](docs/household-flow.svg)](https://jldc.github.io/easy-come-easy-go/)
 
 ## From one prompt to a running dashboard
 
@@ -105,9 +105,9 @@ Drag across the timeline for a custom period or select a year. **Per month** and
 
 ## Try the demo
 
-The demo contains 810 invented transactions for a fictional Swiss household. Try **Explore a category → Supermarkets**, then **Over time → Month by month**. You can change categories until you reload the page. The demo has no file imports.
+[Open the live demo](https://jldc.github.io/easy-come-easy-go/) to explore 810 invented transactions for a fictional Swiss household. Try **Explore a category → Supermarkets**, then **Over time → Month by month**. You can change categories until you reload the page. The demo has no file imports.
 
-When Pages is enabled, [open the hosted demo](https://jldc.github.io/easy-come-easy-go/). To run it offline, use `npm ci` and `npm run build:demo` in the repo, then open `dist-demo/index.html` in a browser. This file works on its own, without a server.
+To run the demo offline, use `npm ci` and `npm run build:demo` in the repo, then open `dist-demo/index.html` in a browser. This file works on its own, without a server.
 
 The monthly budgets use the Swiss Federal Statistical Office’s Household Budget Survey for [2023](https://dam-api.bfs.admin.ch/hub/api/dam/assets/36192825/master) and [2024](https://statistik.admin.ch/en/asset/36825325). Regular income represents disposable income after compulsory deductions. Occasional income is separate. Savings include both investments and cash left in the account. All names, dates, opening balances and individual amounts are fictional.
 
