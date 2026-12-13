@@ -114,7 +114,7 @@ export function Sankey({ flow, selectedId, rate, onActivate }: Props) {
       links: links.map((l) => ({ ...l })),
     });
     const columns = max - min;
-    const colGap = columns > 0 ? (inner - left - right) / columns : inner;
+    const colGap = columns > 0 ? (Math.max(200, inner - left - right) - NODE_W) / columns : inner;
     const folded = min > first ? 'Income columns are folded away to make room.' : max < last ? 'Deeper breakdowns are folded away to make room.' : '';
     return { ...graph, inner, height, min, max, colGap, folded, shares };
   }, [flow, width, selectedId]);
@@ -199,15 +199,17 @@ export function Sankey({ flow, selectedId, rate, onActivate }: Props) {
             const lastCol = n.level === layout.max;
             // Total, Spent, Saved and Kept are hubs: tall nodes with the name over the value, set over their links.
             const hub = !leftSide && !lastCol && (n.kind === 'total' || n.kind === 'spent' || n.kind === 'saved' || n.kind === 'kept');
-            const room = leftSide ? x0 - GAP - 4 : lastCol ? 1e9 : layout.colGap - NODE_W - GAP * (hub ? 1 : 2);
+            const room = leftSide ? x0 - GAP - 4 : lastCol ? layout.inner - x1 - GAP : layout.colGap - NODE_W - GAP * 2;
             const sel = n.id === selectedId;
             const font = sel ? `700 ${FONT}` : FONT;
             const togRoom = room - (n.expandable ? 14 : 0);
             // Short of room, drop the value and share before cutting the name: the tooltip and the panel show them.
             const share = layout.shares.get(n.id) ?? null;
             const amount = byId.get(n.id)?.value ?? 0;
-            const withValue = hub || textWidth(labelOf(byId.get(n.id) ?? n, share), font) <= togRoom;
-            const name = !hub && withValue ? n.label : truncate(n.label, Math.max(40, togRoom), font);
+            const withValue = hub ? textWidth(chf(amount)) <= room : textWidth(labelOf(byId.get(n.id) ?? n, share), font) <= togRoom;
+            const withShare = share && (!hub || textWidth(tail(byId.get(n.id) ?? n, share)) <= room);
+            const short = n.kind === 'saved' ? 'Saved' : n.kind === 'kept' ? 'Kept' : n.label;
+            const name = textWidth(n.label, font) <= togRoom ? n.label : truncate(short, Math.max(16, togRoom), font);
             const dim = lit && hover?.node !== n.id && ![...lit].some((i) => {
               const l = (layout.links as L[])[i];
               return (l.source as N).id === n.id || (l.target as N).id === n.id;
@@ -266,7 +268,7 @@ export function Sankey({ flow, selectedId, rate, onActivate }: Props) {
                   {withValue && (
                     <tspan className="v" {...(hub ? { x: x1 + GAP, dy: '1.3em' } : {})}>
                       {hub ? chf(amount) : ` ${chf(amount)}`}
-                      {share && <tspan className="p">{` · ${pct(share.value)}`}</tspan>}
+                      {withShare && <tspan className="p">{` · ${pct(share.value)}`}</tspan>}
                     </tspan>
                   )}
                 </text>
