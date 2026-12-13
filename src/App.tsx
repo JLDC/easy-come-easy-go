@@ -5,6 +5,8 @@ import { averagedOver, dateLabel, monthEnd, monthLabel } from './lib/format.ts';
 import { breakdownOf, chainOf, linesOf, refFromId, refundInView, revealPath, type NodeRef } from './lib/nodes.ts';
 import type { Account, AccountRole, DataPayload } from './lib/types.ts';
 import { Detail } from './components/Detail.tsx';
+import { FirstImport } from './components/FirstImport.tsx';
+import { importExports } from './lib/import.ts';
 import { Kpis } from './components/Kpis.tsx';
 import { OverTime, TIME_MODES, type TimeMode } from './components/OverTime.tsx';
 import { Sankey } from './components/Sankey.tsx';
@@ -121,6 +123,8 @@ export function App() {
   const [loading, setLoading] = useState(false);
   const [toast, setToast] = useState('');
   const [dragging, setDragging] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const [importErrors, setImportErrors] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback(async () => {
@@ -383,19 +387,18 @@ export function App() {
     setToast(category ? `Saved: ${scope === 'merchant' ? key : 'this line'} → ${taxonomy?.byCategory.get(category)?.name}` : 'Back to the rules');
   };
 
-  const importFiles = async (files: FileList | File[]) => {
-    const done: string[] = [];
-    for (const f of [...files]) {
-      const r = await fetch(`/api/import?name=${encodeURIComponent(f.name)}`, { method: 'PUT', body: f });
-      const body = await r.json();
-      if (!r.ok) {
-        setToast(`${f.name}: ${body.error ?? r.statusText}`);
-        return;
-      }
-      done.push(`${body.saved} (${body.rows} lines)`);
+  const importFiles = async (files: FileList) => {
+    if (importing || !files.length) return;
+    setImporting(true);
+    setImportErrors([]);
+    setToast('');
+    const { saved, errors } = await importExports([...files]);
+    if (saved.length) {
+      await load();
+      setToast(`Added ${saved.length === 1 ? saved[0] : `${saved.length} exports`}. Overlapping lines count once.`);
     }
-    await load();
-    if (done.length) setToast(`Added ${done.join(', ')}. Overlapping lines are counted once.`);
+    setImportErrors(errors);
+    setImporting(false);
   };
 
   useEffect(() => {
@@ -426,29 +429,50 @@ export function App() {
   if (error && !data) return <div className="error">Could not load data: {error}</div>;
   if (!data) return <div className="app">Loading…</div>;
 
+  const empty = !data.transactions.length;
+  const picker = (
+    <>
+      <button className={empty ? 'btn primary' : 'pill'} disabled={importing} onClick={() => fileInput.current?.click()}
+        title="Choose CSV exports from Raiffeisen, Viseca or Revolut, or drop them on this page">
+        {importing ? 'Importing…' : empty ? 'Choose CSV files' : 'Add CSV files'}
+      </button>
+      <input ref={fileInput} type="file" accept=".csv" multiple hidden onChange={(e) => {
+        if (e.target.files) importFiles(e.target.files);
+        e.target.value = '';
+      }} />
+    </>
+  );
+  const feedback = (
+    <>
+      {dragging && <div className="drop">Drop CSV exports to add them</div>}
+      {toast && <div className="toast" role="status">{toast}</div>}
+      {error && <div role="alert" className="import-error">Could not refresh the dashboard. {error}</div>}
+      {importErrors.length > 0 && (
+        <div className="import-error" role="alert">
+          <button className="link-btn" onClick={() => setImportErrors([])}>Dismiss</button>
+          <b>Could not import {importErrors.length === 1 ? 'this file' : 'these files'}</b>
+          {importErrors.map((message, i) => <div key={i}>{message}</div>)}
+          <div>Use an original CSV from Raiffeisen, Revolut or Viseca.</div>
+        </div>
+      )}
+    </>
+  );
+
   // With no exports there is no period or flow to derive, so this comes before waiting on them.
-  if (!data.transactions.length) {
+  if (empty) {
     return (
-      <div className="app">
+      <div className="app onboarding">
         <div className="top">
           <h1>Easy come, easy go</h1>
         </div>
-        <div className="card" style={{ padding: 28 }}>
-          <p>
-            No bank exports yet. Drop CSV exports from Raiffeisen, Viseca or Revolut anywhere on this page, or put them in{' '}
-            <code>data/raw/</code>.
-          </p>
-          <button className="btn primary" onClick={() => fileInput.current?.click()}>
-            Choose CSV files
-          </button>
-          <input ref={fileInput} type="file" accept=".csv" multiple hidden onChange={(e) => e.target.files && importFiles(e.target.files)} />
-        </div>
+        <FirstImport files={data.files}>{picker}</FirstImport>
+        {feedback}
       </div>
     );
   }
   if (!taxonomy || !view || !flow || !ref || !period) return <div className="app">Loading…</div>;
 
-  const first = data.files.map((f) => f.from).sort()[0];
+  const first = data.files.map((f) => f.from).filter(Boolean).sort()[0];
   const last = data.files.map((f) => f.to).sort().at(-1)!;
   const breaks = data.checks.reduce((s, c) => s + c.breaks, 0);
   const chain = chainOf(ref.id, taxonomy);
@@ -460,7 +484,7 @@ export function App() {
         <h1>Easy come, easy go</h1>
         <div className="status">
           <span>
-            {data.files.length} exports · {dateLabel(first)} – {dateLabel(last)} · {data.transactions.length.toLocaleString('de-CH')} lines
+            {data.files.length} {data.files.length === 1 ? 'export' : 'exports'} · {dateLabel(first)} – {dateLabel(last)} · {data.transactions.length.toLocaleString('de-CH')} lines
           </span>
           <span className={breaks ? 'warn' : 'ok'} title="Each line's balance follows from the previous one, so no booking is missing.">
             {breaks ? `${breaks} balance gaps: an export may be missing` : 'Balances reconcile'}
@@ -478,10 +502,7 @@ export function App() {
           )}
         </div>
         <span className="spacer" />
-        <button className="pill" onClick={() => fileInput.current?.click()} title="Add CSV exports from Raiffeisen, Viseca or Revolut (or drop them on the page)">
-          Add exports
-        </button>
-        <input ref={fileInput} type="file" accept=".csv" multiple hidden onChange={(e) => e.target.files && importFiles(e.target.files)} />
+        {picker}
         <button
           className="pill"
           onClick={() => setTheme(theme === 'system' ? 'dark' : theme === 'dark' ? 'light' : 'system')}
@@ -490,6 +511,7 @@ export function App() {
           {theme === 'system' ? 'Theme: system' : theme === 'dark' ? 'Theme: dark' : 'Theme: light'}
         </button>
       </header>
+      {feedback}
 
       <div className="filters" role="toolbar" aria-label="View">
         <div className="seg" role="group" aria-label="Period">
@@ -612,12 +634,6 @@ export function App() {
         onRecategorize={recategorize}
       />
 
-      {dragging && <div className="drop">Drop CSV exports to add them</div>}
-      {toast && (
-        <div className="toast" role="status">
-          {toast}
-        </div>
-      )}
       <footer className="hint">
         Categories come from <code>config/categories.yaml</code>; your changes are saved in <code>data/overrides.json</code>. Amounts in CHF; the
         flow nets refunds against what they refund.
