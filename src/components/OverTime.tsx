@@ -10,10 +10,10 @@ import { dayLabel, signedPct, YearChart } from './YearChart.tsx';
 export type TimeMode = 'cum' | 'month' | 'r12' | 'yoy';
 
 export const TIME_MODES: [TimeMode, string, string][] = [
-  ['cum', 'Cumulative', 'Running total over the period, day by day'],
-  ['month', 'Month by month', 'Each month over all time; the period stands out'],
-  ['r12', 'Rolling 12 months', 'What the twelve months to each month added up to: a steady rise is spending creeping up'],
-  ['yoy', 'Year against year', 'Each year from 1 January on one calendar: is this year ahead of the last one?'],
+  ['cum', 'Cumulative', 'Follow the running total from the start of the selected period.'],
+  ['month', 'Month by month', 'Compare individual months across your full history. The selected period is highlighted.'],
+  ['r12', 'Rolling 12 months', 'Each point covers the 12 months ending in that month.'],
+  ['yoy', 'Year against year', 'Compare running totals from 1 January on the same calendar.'],
 ];
 
 interface Props {
@@ -312,7 +312,7 @@ export function OverTime({ root, txns, taxonomy, netShared, period, rate, mode, 
   return (
     <div className="over-time">
       <div className="view-head">
-        <div className="seg" role="group" aria-label="How to show it">
+        <div className="seg modes" role="group" aria-label="How to show it">
           {TIME_MODES.map(([m, label, help]) => (
             <button key={m} aria-pressed={mode === m} onClick={() => onMode(m)} title={help}>
               {label}

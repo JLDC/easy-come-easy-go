@@ -89,6 +89,8 @@ npm run audit -- --unused  # rules that matched nothing
 
 ## Explore the dashboard
 
+Use **Explore a category** to jump directly to one category and see its transactions. **Back to** takes you up a level without changing the period. **Collapse all** closes the flow breakdowns.
+
 | To answer a question | Try this |
 | --- | --- |
 | Where did my money go? | In **Flow**, open a group such as **Groceries**, then a category. The detail panel and **Lines** follow your selection. Click the selected block again to fold it. |

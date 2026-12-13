@@ -8,10 +8,11 @@ import { Detail } from './components/Detail.tsx';
 import { FirstImport } from './components/FirstImport.tsx';
 import { importExports } from './lib/import.ts';
 import { Kpis } from './components/Kpis.tsx';
-import { OverTime, TIME_MODES, type TimeMode } from './components/OverTime.tsx';
+import { OverTime, TIME_MODES, titleOf, type TimeMode } from './components/OverTime.tsx';
 import { Sankey } from './components/Sankey.tsx';
 import { Timeline } from './components/Timeline.tsx';
 import { Transactions } from './components/Transactions.tsx';
+import { ViewControls } from './components/ViewControls.tsx';
 import { Worth } from './components/Worth.tsx';
 import { seriesRoot } from './lib/series.ts';
 
@@ -31,12 +32,6 @@ const add = (s: Set<string>, ...ids: string[]) => {
   for (const id of ids) n.add(id);
   return n;
 };
-
-const RATES: [Rate, string][] = [
-  ['total', 'Total'],
-  ['month', 'Per month'],
-  ['week', 'Per week'],
-];
 
 const customPeriod = (from: string, to: string): Period => ({
   id: 'custom',
@@ -357,6 +352,8 @@ export function App() {
     setHidden(new Set());
     setShare(DEFAULT_VIEW.share);
     setFresh((n) => n + 1);
+    setToast('View reset to Spent · Last 12 months · Total. Your data is unchanged.');
+    window.scrollTo({ top: 0 });
   };
 
   const toggleHidden = (id: string) =>
@@ -476,6 +473,21 @@ export function App() {
   const last = data.files.map((f) => f.to).sort().at(-1)!;
   const breaks = data.checks.reduce((s, c) => s + c.breaks, 0);
   const chain = chainOf(ref.id, taxonomy);
+  const parent = chain.at(-2);
+  const explore = (id: string) => {
+    const path = revealPath(id, taxonomy);
+    setExpanded(new Set(path.expand));
+    setShowAll(new Set(path.showAll));
+    setSelectedId(id);
+    if (tab === 'worth') setTab('time');
+    // A previous merchant search shouldn't make the new category look empty.
+    setFresh((n) => n + 1);
+  };
+  const tabHints = {
+    flow: 'Income and spending',
+    time: root ? titleOf(root) : 'Compare periods',
+    worth: 'Balances and savings',
+  };
   const emphasis = ref.filter && !['total', 'spent', 'saved'].includes(ref.kind) ? { role: ref.role, label: ref.label } : null;
 
   return (
@@ -513,101 +525,107 @@ export function App() {
       </header>
       {feedback}
 
-      <div className="filters" role="toolbar" aria-label="View">
-        <div className="seg" role="group" aria-label="Period">
-          {periods.map((p) => (
-            <button key={p.id} aria-pressed={!custom && p.id === periodId} onClick={() => pickPeriod(p.id)}>
-              {p.label}
-            </button>
-          ))}
-          {custom && (
-            <button aria-pressed onClick={() => setCustom(null)} title="Clear custom range">
-              {custom.label} ✕
-            </button>
-          )}
-        </div>
-        <div className="seg" role="group" aria-label="Amounts">
-          {RATES.map(([r, label]) => (
-            <button key={r} aria-pressed={rate === r} onClick={() => setRate(r)}>
-              {label}
-            </button>
-          ))}
-        </div>
-        <label className="check" title="Count what your flatmate pays towards rent as cheaper rent, instead of as income">
-          <input type="checkbox" checked={netShared} onChange={(e) => setNetShared(e.target.checked)} />
-          Net shared costs
-        </label>
-        <span className="spacer" />
-        <button className="pill" onClick={reset} title="Back to the page as it first opens: last 12 months, totals, nothing expanded, selected or searched">
-          Reset view
-        </button>
-      </div>
+      <ViewControls
+        periods={periods}
+        period={period}
+        rate={rate}
+        netShared={netShared}
+        txns={txns}
+        taxonomy={taxonomy}
+        selectedId={ref.id}
+        onPeriod={pickPeriod}
+        onRate={setRate}
+        onNetShared={setNetShared}
+        onExplore={(id) => {
+          explore(id);
+          document.getElementById('charts')?.scrollIntoView({ block: 'start' });
+        }}
+        onReset={reset}
+      />
 
       <Kpis totals={flow.totals} rate={rate} balance={balance} periodLabel={period.label} />
 
       <Timeline points={points} period={period} emphasis={emphasis} onPick={pickRange} />
 
       <div className="main">
-        <section className="card flow-card" aria-label="Money">
-          <div className="card-head">
-            <div className="tabs" role="tablist" aria-label="View">
-              {TABS.map(([t, label]) => (
-                <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-                  {label}
-                </button>
-              ))}
-            </div>
-            {tab === 'flow' && (
-              <span className="sub">
-                Where the money came from and went · {period.label}
-                {rate !== 'total' ? ` · ${averagedOver(rate, flow.totals.per)}` : ''} · click a block to break it down
-              </span>
-            )}
-            <span className="spacer" />
-            {tab === 'flow' && (expanded.size > 0 || showAll.size > 0) && (
-              <button
-                className="link-btn"
-                onClick={() => {
-                  setExpanded(new Set());
-                  setShowAll(new Set());
-                }}
-              >
-                Collapse all
+        <section id="charts" className="card flow-card" aria-label="Money">
+          <div className="tabs" role="tablist" aria-label="Chart">
+            {TABS.map(([t, label], i) => (
+              <button key={t} id={`tab-${t}`} role="tab" aria-selected={tab === t} aria-controls="chart" tabIndex={tab === t ? 0 : -1}
+                onClick={() => setTab(t)}
+                onKeyDown={(e) => {
+                  const keys: Record<string, number> = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: TABS.length - 1 };
+                  if (!(e.key in keys)) return;
+                  e.preventDefault();
+                  const next = TABS[(keys[e.key] + TABS.length) % TABS.length][0];
+                  setTab(next);
+                  document.getElementById(`tab-${next}`)?.focus();
+                }}>
+                {label}
+                <small>{tabHints[t]}</small>
               </button>
+            ))}
+          </div>
+          <div role="tabpanel" id="chart" aria-labelledby={`tab-${tab}`}>
+            {tab !== 'worth' && (
+              <div className="chart-tools">
+                {parent && (
+                  <button className="back" onClick={() => {
+                    explore(parent.id);
+                    if (parent.id === 'total') setTab('flow');
+                  }}>
+                    Back to {parent.id === 'total' ? 'Total' : parent.label}
+                  </button>
+                )}
+                {tab === 'flow' ? (
+                  <>
+                    <span>{period.label}{rate !== 'total' ? ` · ${averagedOver(rate, flow.totals.per)}` : ''} · Select a block or label to explore it.</span>
+                    <button className="link-btn" disabled={!expanded.size && !showAll.size} onClick={() => explore('spent')}>
+                      Collapse all
+                    </button>
+                  </>
+                ) : (
+                  <span>{TIME_MODES.find(([m]) => m === timeMode)?.[2]}</span>
+                )}
+              </div>
+            )}
+            {tab === 'flow' && (
+              <div className="flow-scroll">
+                <Sankey flow={flow} selectedId={ref.id} rate={rate} onActivate={activate} />
+              </div>
+            )}
+            {tab === 'time' && root && (
+              <OverTime
+                root={root}
+                txns={txns}
+                taxonomy={taxonomy}
+                netShared={netShared}
+                period={period}
+                rate={rate}
+                mode={timeMode}
+                onMode={setTimeMode}
+                hidden={hidden}
+                onToggle={toggleHidden}
+                onShowAll={() => setHidden(new Set())}
+                onPick={select}
+                share={share}
+                onShare={setShare}
+              />
+            )}
+            {tab === 'worth' && (
+              <Worth
+                txns={txns}
+                accounts={data.accounts}
+                opening={data.balances.opening}
+                taxonomy={taxonomy}
+                period={period}
+                hidden={hidden}
+                onToggle={toggleHidden}
+                onShowAll={() => setHidden(new Set())}
+                onPick={select}
+              />
             )}
           </div>
-          {tab === 'flow' && <Sankey flow={flow} selectedId={ref.id} rate={rate} onActivate={activate} />}
-          {tab === 'time' && root && (
-            <OverTime
-              root={root}
-              txns={txns}
-              taxonomy={taxonomy}
-              netShared={netShared}
-              period={period}
-              rate={rate}
-              mode={timeMode}
-              onMode={setTimeMode}
-              hidden={hidden}
-              onToggle={toggleHidden}
-              onShowAll={() => setHidden(new Set())}
-              onPick={select}
-              share={share}
-              onShare={setShare}
-            />
-          )}
-          {tab === 'worth' && (
-            <Worth
-              txns={txns}
-              accounts={data.accounts}
-              opening={data.balances.opening}
-              taxonomy={taxonomy}
-              period={period}
-              hidden={hidden}
-              onToggle={toggleHidden}
-              onShowAll={() => setHidden(new Set())}
-              onPick={select}
-            />
-          )}
         </section>
         <Detail
           key={fresh}

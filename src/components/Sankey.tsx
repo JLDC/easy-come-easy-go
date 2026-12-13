@@ -1,5 +1,5 @@
 import { sankey, sankeyLinkHorizontal, type SankeyLink, type SankeyNode } from 'd3-sankey';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useState } from 'react';
 import { divisorOf, LEVEL, shareOf, type Flow, type FlowLink, type FlowNode, type Rate, type Totals } from '../lib/aggregate.ts';
 import { chf, compact, pct } from '../lib/format.ts';
 import { roleVar, Tooltip } from './Tooltip.tsx';
@@ -119,6 +119,15 @@ export function Sankey({ flow, selectedId, rate, onActivate }: Props) {
     return { ...graph, inner, height, min, max, colGap, folded, shares };
   }, [flow, width, selectedId]);
 
+  // On a narrow screen, keep the chosen block in the scrollable part of the diagram.
+  useLayoutEffect(() => {
+    const viewport = wrap.current?.parentElement;
+    const selected = layout?.nodes.find((n) => n.id === selectedId);
+    if (!viewport || !selected || viewport.clientWidth >= width) return;
+    const x = selected.x0 ?? 0;
+    viewport.scrollLeft = x - viewport.clientWidth * (selected.level === layout?.min ? 0.75 : 0.25);
+  }, [selectedId, layout, width, wrap]);
+
   // Links lit up by hovering: everything upstream and downstream of the hovered node or link.
   const lit = useMemo(() => {
     if (!layout || !hover) return null;
@@ -160,7 +169,7 @@ export function Sankey({ flow, selectedId, rate, onActivate }: Props) {
     <div ref={wrap} className="flow" style={{ padding: '6px 14px 14px' }}>
       {layout?.folded && <div className="fold-note">{layout.folded} Collapse a breakdown to bring them back.</div>}
       {layout && (
-        <svg width={layout.inner} height={layout.height} role="img" aria-label="Money flow from income to spending and saving">
+        <svg width={layout.inner} height={layout.height} role="group" aria-label="Money flow from income to spending and saving">
           <g>
             {(layout.links as L[]).map((l, i) => {
               const s = l.source as N;
@@ -204,7 +213,8 @@ export function Sankey({ flow, selectedId, rate, onActivate }: Props) {
               return (l.source as N).id === n.id || (l.target as N).id === n.id;
             });
             const toggle = n.expandable ? (n.kind === 'more' ? '+ ' : n.expanded ? '− ' : '+ ') : '';
-            const describe = `${n.label}, ${chf(amount)} francs${share ? `, ${pct(share.value)} of ${share.of}` : ''}${rate !== 'total' ? ` per ${rate}` : ''}${n.expandable ? (n.expanded ? '. Press Enter to collapse' : '. Press Enter to expand') : ''}`;
+            const action = n.expanded ? (sel ? 'collapse' : 'select') : 'expand';
+            const describe = `${n.label}, ${chf(amount)} francs${share ? `, ${pct(share.value)} of ${share.of}` : ''}${rate !== 'total' ? ` per ${rate}` : ''}${n.expandable ? `. Press Enter to ${action}` : ''}`;
             return (
               <g
                 key={n.id}
@@ -213,6 +223,7 @@ export function Sankey({ flow, selectedId, rate, onActivate }: Props) {
                 role="button"
                 aria-label={describe}
                 aria-pressed={sel}
+                aria-expanded={n.expandable ? n.expanded : undefined}
                 onClick={() => onActivate(n)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
@@ -266,7 +277,7 @@ export function Sankey({ flow, selectedId, rate, onActivate }: Props) {
       )}
       {hover && hovered && (
         <Tooltip x={hover.x} y={hover.y}>
-          <NodeTip node={hovered} totals={flow.totals} rate={rate} share={layout!.shares.get(hovered.id) ?? null} />
+          <NodeTip node={hovered} selected={hovered.id === selectedId} totals={flow.totals} rate={rate} share={layout!.shares.get(hovered.id) ?? null} />
         </Tooltip>
       )}
       {hover && hoveredLink && (
@@ -284,7 +295,7 @@ export function Sankey({ flow, selectedId, rate, onActivate }: Props) {
   );
 }
 
-function NodeTip({ node, totals, rate, share }: { node: FlowNode; totals: Totals; rate: Rate; share: Share }) {
+function NodeTip({ node, selected, totals, rate, share }: { node: FlowNode; selected: boolean; totals: Totals; rate: Rate; share: Share }) {
   const base =
     node.role === 'income' || node.role === 'savings' || node.kind === 'kept'
       ? { v: totals.income, label: 'of income', same: 'Income' }
@@ -322,7 +333,7 @@ function NodeTip({ node, totals, rate, share }: { node: FlowNode; totals: Totals
           ? 'Click to show them all'
           : node.expandable
             ? node.expanded
-              ? 'Click to collapse'
+              ? selected ? 'Click to collapse' : 'Click to select'
               : 'Click to break down'
             : 'Click for details'}
       </div>
