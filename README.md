@@ -107,13 +107,15 @@ Drag across the timeline for a custom period or select a year. **Per month** and
 
 The demo contains 810 invented transactions for a fictional Swiss household. Try **Explore a category → Supermarkets**, then **Over time → Month by month**. You can change categories until you reload the page. The demo has no file imports.
 
-To run it offline, use `npm ci` and `npm run build:demo` in the repo, then open `dist-demo/index.html` in a browser. This file works on its own, without a server.
+When Pages is enabled, [open the hosted demo](https://jldc.github.io/easy-come-easy-go/). To run it offline, use `npm ci` and `npm run build:demo` in the repo, then open `dist-demo/index.html` in a browser. This file works on its own, without a server.
 
 The monthly budgets use the Swiss Federal Statistical Office’s Household Budget Survey for [2023](https://dam-api.bfs.admin.ch/hub/api/dam/assets/36192825/master) and [2024](https://statistik.admin.ch/en/asset/36825325). Regular income represents disposable income after compulsory deductions. Occasional income is separate. Savings include both investments and cash left in the account. All names, dates, opening balances and individual amounts are fictional.
 
 ## Development
 
 `npm run dev` reloads data when CSVs or rules change. `npm start` builds and serves the app at [127.0.0.1:5181](http://127.0.0.1:5181). Refresh that page after changing files on disk.
+
+To publish the fictional demo from a fork, choose **GitHub Actions** in **Settings → Pages**, then run the [Household demo workflow](.github/workflows/pages.yml) on `main`. It publishes only `dist-demo/`. Keep the personal dashboard on `127.0.0.1`.
 
 ```sh
 npm run typecheck
